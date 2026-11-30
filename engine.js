@@ -2,6 +2,15 @@
 (function (root) {
 const DATA = (typeof module !== 'undefined' && module.exports) ? require('./players.js') : root.SF_DATA;
 const { POSITIONS, PLAYERS, PRICE_RANGES } = DATA;
+const MDATA = (typeof module !== 'undefined' && module.exports) ? require('./moments.js') : root.SF_MOMENTS;
+const { MOMENTS } = MDATA;
+// Modos de juego: clásico (con valoraciones) y momentos históricos (sin valoraciones y con comodín)
+const MODES = {
+  classic: { pool: PLAYERS, tiers: ['troll', 'legend', 'normal', 'good', 'prime'], wildcards: 0 },
+  moments: { pool: MOMENTS, tiers: ['goat', 'legend', 'hero', 'moment', 'troll'], wildcards: 1 },
+};
+// Para que los bots voten en el modo sin valoraciones
+const TIER_RANK = { goat: 5, legend: 4, moment: 4, hero: 3, troll: 1 };
 // Temporizadores: en el navegador se usan unos que no se duermen con la pestaña en segundo plano
 const setT = (root.SF_setTimeout && root.SF_setTimeout.bind(root)) || setTimeout;
 const clearT = (x) => ((root.SF_clearTimeout || clearTimeout)(x));
@@ -27,13 +36,13 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const uid = () => Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10);
 
 function revealData(d) {
-  return { name: d.name, tier: d.tier, ovr: d.ovr, nat: d.nat, bio: d.bio, q: d.q, pos: d.pos };
+  return { name: d.name, tier: d.tier, ovr: d.ovr, nat: d.nat, bio: d.bio, q: d.q, pos: d.pos, match: d.match || '' };
 }
 
 // ---------- salas ----------
 function newRoom(code) {
   const r = {
-    code, phase: 'lobby', players: [], hostId: null, posIdx: 0, lots: {},
+    code, mode: 'classic', peeks: {}, phase: 'lobby', players: [], hostId: null, posIdx: 0, lots: {},
     cur: null, highBid: 0, highBidder: null, deadline: 0, passes: new Set(),
     reveal: null, log: [], results: null, clients: new Set(), timer: null,
     botTimers: [], touched: Date.now(),
@@ -59,10 +68,10 @@ function log(r, text) { r.log.push({ t: Date.now(), text }); if (r.log.length > 
 function publicState(r, pid) {
   const pos = curPos(r);
   return {
-    code: r.code, phase: r.phase, hostId: r.hostId, me: pid, serverNow: Date.now(),
+    code: r.code, mode: r.mode, phase: r.phase, hostId: r.hostId, me: pid, serverNow: Date.now(),
     budgetTotal: BUDGET, positions: POSITIONS, posIdx: r.posIdx,
     players: r.players.map((p) => ({
-      id: p.id, name: p.name, budget: p.budget, bot: p.bot, color: p.color,
+      id: p.id, name: p.name, budget: p.budget, bot: p.bot, color: p.color, wildcards: p.wildcards || 0,
       online: p.bot || isOnline(r, p.id), maxBid: maxBid(p),
       team: Object.fromEntries(Object.entries(p.team).map(([k, v]) => [k, { ...revealData(v.data), price: v.price }])),
     })),
@@ -70,7 +79,8 @@ function publicState(r, pid) {
       id: l.id, status: l.status, owner: l.owner, price: l.price, base: l.base,
       info: (l.status === 'sold' || l.status === 'unsold' || l.status === 'discarded') ? revealData(l.data) : null,
     })) : [],
-    cur: r.cur ? { id: r.cur.id, pos: r.cur.data.pos, nat: r.cur.data.nat, attr: r.cur.data.attr, base: r.cur.base, num: r.lots[curPos(r)].indexOf(r.cur) + 1 } : null,
+    cur: r.cur ? { id: r.cur.id, pos: r.cur.data.pos, nat: r.cur.data.nat, attr: r.cur.data.attr, base: r.cur.base,
+      peek: r.peeks[pid] === r.cur.id ? revealData(r.cur.data) : null, num: r.lots[curPos(r)].indexOf(r.cur) + 1 } : null,
     highBid: r.highBid, highBidder: r.highBidder, deadline: r.deadline, passes: [...r.passes],
     paused: r.paused ? { at: r.paused.at, left: r.paused.left } : null,
     reveal: r.reveal, log: r.log.slice(-25), results: r.results,
@@ -127,10 +137,12 @@ function resumeGame(r) {
 
 function startGame(r) {
   r.posIdx = 0; r.results = null; r.reveal = null; r.log = [];
-  for (const p of r.players) { p.budget = BUDGET; p.team = {}; }
+  for (const p of r.players) { p.budget = BUDGET; p.team = {}; p.wildcards = (MODES[r.mode] || MODES.classic).wildcards; }
+  r.peeks = {};
   for (const pos of POSITIONS) {
     // De los jugadores de la posición, sale uno al azar de cada tipo (troll, leyenda, normal, bueno, prime)
-    const five = ['troll', 'legend', 'normal', 'good', 'prime'].map((t) => pick(PLAYERS[pos.key].filter((d) => d.tier === t)));
+    const M = MODES[r.mode] || MODES.classic;
+    const five = M.tiers.map((t) => pick(M.pool[pos.key].filter((d) => d.tier === t)));
     // Precios de salida: en cada posición están siempre los 5 valores, repartidos al azar
     // (así siempre hay uno de 20M para quien vaya justo de dinero)
     const prices = shuffle(PRICES);
@@ -298,7 +310,8 @@ function finishGame(r) {
   // Los bots votan al jugador con más media
   for (const bot of r.players.filter((p) => p.bot)) {
     for (const pos of POSITIONS) {
-      const best = r.players.slice().sort((x, y) => (y.team[pos.key].data.ovr - x.team[pos.key].data.ovr) || (Math.random() - 0.5))[0];
+      const score = (pl) => { const d = pl.team[pos.key].data; return d.ovr != null ? d.ovr : TIER_RANK[d.tier] || 0; };
+      const best = r.players.slice().sort((x, y) => (score(y) - score(x)) || (Math.random() - 0.5))[0];
       r.votes[pos.key][bot.id] = best.id;
     }
   }
@@ -389,6 +402,19 @@ function handleAction(r, pid, b) {
       else if (r.phase !== 'voting') err = 'No hay votación abierta';
       else closeVoting(r);
       break;
+    case 'setMode':
+      if (!host || r.phase !== 'lobby') err = 'Solo el anfitrión puede cambiar el modo en la sala de espera';
+      else if (!MODES[b.mode]) err = 'Modo no válido';
+      else { r.mode = b.mode; broadcast(r); }
+      break;
+    case 'wildcard':
+      if (r.phase !== 'auction' || !r.cur) err = 'Solo se puede usar con un jugador en subasta';
+      else if (r.paused) err = 'El juego está en pausa';
+      else if (r.mode !== 'moments') err = 'En este modo no hay comodín';
+      else if (!p.wildcards) err = 'Ya has usado tu comodín';
+      else if (r.peeks[p.id] === r.cur.id) err = 'Ya lo estás viendo';
+      else { p.wildcards--; r.peeks[p.id] = r.cur.id; log(r, `🃏 ${p.name} ha usado su comodín y ya sabe quién es este jugador.`); broadcast(r); }
+      break;
     case 'pause':
       if (!host) err = 'Solo el anfitrión puede pausar';
       else if (r.phase !== 'auction' && r.phase !== 'reveal') err = 'Solo se puede pausar durante la subasta';
@@ -402,7 +428,7 @@ function handleAction(r, pid, b) {
       break;
     case 'restart':
       if (!host) err = 'Solo el anfitrión';
-      else { clearTimers(r); r.phase = 'lobby'; r.results = null; r.votes = null; r.paused = null; r.reveal = null; r.cur = null; r.posIdx = 0; for (const x of r.players) { x.team = {}; x.budget = BUDGET; } broadcast(r); }
+      else { clearTimers(r); r.phase = 'lobby'; r.results = null; r.votes = null; r.paused = null; r.peeks = {}; r.reveal = null; r.cur = null; r.posIdx = 0; for (const x of r.players) { x.team = {}; x.budget = BUDGET; } broadcast(r); }
       break;
     default: err = 'Acción desconocida';
   }

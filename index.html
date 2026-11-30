@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{
+  --goat:#ffe28a; --hero:#ff7ad9; --moment:#7dffcf;
   --bg:#07130c; --panel:#0f2418; --panel2:#143022; --line:#24503a; --text:#eaf5ee; --muted:#93b3a0;
   --gold:#f5c542; --red:#ff5c6c; --green:#3ee07f; --blue:#3ec7ff;
   --troll:#ff8a3d; --legend:#f5c542; --normal:#9fb4a8; --good:#3ec7ff; --prime:#c77dff;
@@ -36,6 +37,7 @@ input:focus{border-color:var(--gold)}
 .rules{max-width:760px;margin:20px auto;font-size:14px;line-height:1.6}
 .tiers{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
 .tag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid currentColor}
+.t-goat{color:#ffe28a}.t-hero{color:#ff7ad9}.t-moment{color:#7dffcf}
 .t-troll{color:var(--troll)}.t-legend{color:var(--legend)}.t-normal{color:var(--normal)}.t-good{color:var(--good)}.t-prime{color:var(--prime)}
 
 /* LOBBY */
@@ -104,8 +106,20 @@ input:focus{border-color:var(--gold)}
 .tier-troll .face.back{border-color:var(--troll);box-shadow:0 0 40px var(--troll)}
 .tier-legend .face.back{border-color:var(--legend);box-shadow:0 0 50px var(--legend)}
 .tier-good .face.back{border-color:var(--good);box-shadow:0 0 30px var(--good)}
+.tier-goat .face.back{border-color:var(--goat);box-shadow:0 0 50px var(--goat)}
+.tier-hero .face.back{border-color:var(--hero);box-shadow:0 0 40px var(--hero)}
+.tier-moment .face.back{border-color:var(--moment);box-shadow:0 0 40px var(--moment)}
 .tier-prime .face.back{border-color:var(--prime);box-shadow:0 0 40px var(--prime)}
 
+/* MODOS Y COMODÍN */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0;text-align:left}
+.mode{border:2px solid var(--line);border-radius:12px;padding:12px;background:var(--panel2);cursor:pointer;font-weight:400}
+.mode b{display:block;font-family:'Bebas Neue';font-size:24px;letter-spacing:1px}
+.mode span{font-size:12px;color:var(--muted)}
+.mode.on{border-color:var(--gold);box-shadow:0 0 14px #f5c54255}
+.mode[disabled]{cursor:default;opacity:1}
+.peek{margin-top:8px;padding:8px;border-radius:10px;background:#2a1f05;border:1px solid var(--gold);font-size:14px}
+.match{font-size:12px;color:var(--moment);font-weight:700}
 /* PAUSA */
 #pausebanner{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:70;padding:16px;backdrop-filter:blur(3px)}
 .pausebox{background:var(--panel);border:2px solid var(--gold);border-radius:18px;padding:28px 32px;text-align:center;max-width:420px}
@@ -152,7 +166,7 @@ td,th{padding:6px;text-align:center;border-bottom:1px solid var(--line)}
   <div class="hero">
     <h1>Subasta Futbolera</h1>
     <p class="muted">Puja a ciegas por jugadores reales. ¿Leyenda o troll? Solo lo sabrás cuando sea tuyo.</p>
-    <p class="muted" style="font-size:12px">Versión 6 · conexión por servidor</p>
+    <p class="muted" style="font-size:12px">Versión 7 · conexión por servidor</p>
   </div>
   <div class="card" style="max-width:760px;margin:0 auto 16px">
     <label class="muted">Tu nombre de mánager</label>
@@ -177,6 +191,7 @@ td,th{padding:6px;text-align:center;border-bottom:1px solid var(--line)}
     • En cada posición hay uno de cada tipo:
     <div class="tiers"><span class="tag t-troll">🤡 TROLL</span><span class="tag t-legend">👑 LEYENDA</span><span class="tag t-normal">😐 NORMALITO</span><span class="tag t-good">💪 BUENO</span><span class="tag t-prime">🏆 EN SU PRIME</span></div>
     • Al comprar, se revela quién es. Si te quedas sin jugador en una posición, te comes el que sobre.<br>
+    • Modo <b>🎯 Momentos históricos</b>: en cada posición salen una leyenda, un héroe, el mejor de la historia, un troll y un prime exacto (el jugador en un partido concreto). Sin valoraciones y con <b>1 comodín</b> por mánager para ver en secreto quién es una silueta.<br>
     • Al final, cara a cara posición por posición: <b>vosotros votáis</b> qué jugador es mejor. Gana quien se lleve más posiciones.
   </div>
 </section>
@@ -187,6 +202,7 @@ td,th{padding:6px;text-align:center;border-bottom:1px solid var(--line)}
     <p class="muted">Código de la sala</p>
     <div class="code" id="lcode"></div>
     <p class="muted" id="lhint"></p>
+    <div id="lmodes"></div>
     <div class="plist" id="lplayers"></div>
     <div class="row" style="justify-content:center" id="lhost"></div>
     <p class="muted" id="lwait"></p>
@@ -225,6 +241,7 @@ td,th{padding:6px;text-align:center;border-bottom:1px solid var(--line)}
           <button class="red" onclick="act({type:'pass'})">Paso 🙅</button>
         </div>
         <div class="muted" id="bidinfo" style="margin-top:6px;font-size:13px"></div>
+        <div id="wildzone" style="margin-top:8px"></div>
       </div>
       <div class="lots" id="lotstrip"></div>
     </div>
@@ -264,11 +281,13 @@ td,th{padding:6px;text-align:center;border-bottom:1px solid var(--line)}
 })();
 </script>
 
-<script src="players.js?v=6"></script>
-<script src="engine.js?v=6"></script>
+<script src="players.js?v=7"></script>
+<script src="moments.js?v=7"></script>
+<script src="engine.js?v=7"></script>
 <script>
 const TIER = {
   troll:{label:'🤡 TROLL',cls:'t-troll'}, legend:{label:'👑 LEYENDA',cls:'t-legend'},
+  goat:{label:'🐐 EL MEJOR DE LA HISTORIA',cls:'t-goat'}, hero:{label:'🦸 HÉROE',cls:'t-hero'}, moment:{label:'🎯 PRIME EXACTO',cls:'t-moment'},
   normal:{label:'😐 NORMALITO',cls:'t-normal'}, good:{label:'💪 BUENO',cls:'t-good'}, prime:{label:'🏆 EN SU PRIME',cls:'t-prime'}
 };
 const SLOTS = {POR:[50,90],LD:[86,70],DFD:[62,75],DFI:[38,75],LI:[14,70],MCD:[50,58],MC:[28,44],MCO:[72,42],EI:[16,20],ED:[84,20],DC:[50,13]};
@@ -498,6 +517,12 @@ function renderLobby(){
     ${S.hostId===PID?'<br><b id="hoststatus" style="display:block;margin-top:8px"></b><span style="font-size:12px">Eres el anfitrión: la partida vive en tu pestaña, no la cierres.</span>':''}`;
   updateHostStatus();
   const host = S.hostId===PID;
+  const modeBtn=(k,t,d)=>`<button class="mode ${S.mode===k?'on':''}" ${host?`onclick="act({type:'setMode',mode:'${k}'})"`:'disabled'}><b>${t}</b><span>${d}</span></button>`;
+  $('lmodes').innerHTML = (host?'<b>Elige el modo de juego:</b>':'<b>Modo de juego</b> <span class="muted">(lo elige el anfitrión)</span>')
+    + '<div class="modes">'
+    + modeBtn('classic','⚽ Clásico','Troll, leyenda, normalito, bueno y normalito en su prime. Con valoraciones.')
+    + modeBtn('moments','🎯 Momentos históricos','Leyenda, héroe, el mejor de la historia, troll y prime exacto (un partido concreto). Sin valoraciones y con 1 comodín.')
+    + '</div>';
   $('lplayers').innerHTML = S.players.map(p=>`<div class="pitem"><span class="dot" style="background:${p.color}"></span>
     <b style="flex:1;text-align:left">${esc(p.name)} ${p.id===S.hostId?'👑':''} ${p.bot?'🤖':''} ${p.id===PID?'<span class="muted">(tú)</span>':''}</b>
     <span class="muted">${p.online?'🟢':'⚪'}</span>
@@ -518,9 +543,23 @@ function renderPause(){
   $('pausehostbtn').innerHTML = host&&S.paused ? `<button class="gold" style="font-size:20px;padding:14px 28px" onclick="act({type:'resume'})">▶️ Reanudar</button>` : '';
 }
 
+function renderWildcard(){
+  const m=me(), cur=S.cur;
+  if(S.mode!=='moments'){ $('wildzone').innerHTML=''; return; }
+  if(cur && cur.peek){
+    const t=TIER[cur.peek.tier];
+    $('wildzone').innerHTML=`<div class="peek">🃏 <b>Tu comodín:</b> es <b>${esc(cur.peek.name)}</b> · <span class="${t.cls}">${t.label}</span>${cur.peek.match?`<div class="match">🎯 ${esc(cur.peek.match)}</div>`:''}<div class="muted" style="font-size:12px">Solo lo ves tú.</div></div>`;
+  } else {
+    $('wildzone').innerHTML = m.wildcards
+      ? `<button ${!cur||S.paused?'disabled':''} onclick="if(confirm('¿Usar tu único comodín para ver quién es esta silueta? Solo lo verás tú.')) act({type:'wildcard'})">🃏 Usar comodín (te queda 1)</button>`
+      : '<span class="muted" style="font-size:12px">🃏 Comodín ya usado</span>';
+  }
+}
+
 function renderAuction(){
   const m = me();
   renderPause();
+  renderWildcard();
   $('acode').textContent=S.code;
   $('mybudget').innerHTML=`💰 ${m.budget}M <span class="muted" style="font-size:16px">disponibles</span>`;
   $('posbar').innerHTML=S.positions.map((p,i)=>`<span class="${i<S.posIdx?'done':i===S.posIdx?'now':''}">${p.key}</span>`).join('');
@@ -563,14 +602,14 @@ function renderAuction(){
 
 function pitchHTML(p, showPrice=true){
   return `<div><div class="row" style="justify-content:space-between;margin-bottom:6px"><b style="color:${p.color}">${esc(p.name)}</b>
-    <span class="muted">Media ${teamOvr(p)||'—'}</span></div><div class="pitch">${S.positions.map(x=>{
+    <span class="muted">${teamOvr(p)?'Media '+teamOvr(p):''}</span></div><div class="pitch">${S.positions.map(x=>{
     const t=p.team[x.key]; const [l,tp]=SLOTS[x.key];
     if(!t) return `<div class="slot empty" style="left:${l}%;top:${tp}%"><div class="ph">${x.key}</div></div>`;
     return `<div class="slot" style="left:${l}%;top:${tp}%"><div class="ph" data-q="${esc(t.q)}" style="border-color:var(--${t.tier})">${initials(t.name)}</div>
-      <div class="nm">${esc(t.name)}</div><div class="ov ${TIER[t.tier].cls}">${t.ovr}${showPrice?' · '+t.price+'M':''}</div></div>`;
+      <div class="nm">${esc(t.name)}</div><div class="ov ${TIER[t.tier].cls}">${t.ovr!=null?t.ovr+(showPrice?' · ':''):''}${showPrice?t.price+'M':''}</div></div>`;
   }).join('')}</div></div>`;
 }
-function teamOvr(p){ const v=Object.values(p.team); return v.length? Math.round(v.reduce((s,x)=>s+x.ovr,0)/v.length):0 }
+function teamOvr(p){ const v=Object.values(p.team).filter(x=>x.ovr!=null); return v.length? Math.round(v.reduce((s,x)=>s+x.ovr,0)/v.length):0 }
 function renderPitches(el){ el.innerHTML=S.players.map(p=>pitchHTML(p)).join(''); hydratePhotos(el); }
 
 function renderReveal(){
@@ -586,7 +625,8 @@ function renderReveal(){
       <div class="face"><div class="sil" style="width:180px;height:200px">${document.querySelector('.sil svg').outerHTML}<div class="q">?</div></div><div class="bebas" style="font-size:28px">${it.player.pos}</div></div>
       <div class="face back"><div class="photo" data-q="${esc(it.player.q)}">${initials(it.player.name)}</div>
         <span class="tag ${t.cls}">${t.label}</span><h3 style="margin-top:6px">${esc(it.player.name)}</h3>
-        <div class="muted" style="font-size:13px">${esc(it.player.nat)} · <span class="ovr ${t.cls}" style="font-size:28px">${it.player.ovr}</span></div>
+        <div class="muted" style="font-size:13px">${esc(it.player.nat)}${it.player.ovr!=null?` · <span class="ovr ${t.cls}" style="font-size:28px">${it.player.ovr}</span>`:''}</div>
+        ${it.player.match?`<div class="match">🎯 ${esc(it.player.match)}</div>`:''}
         <div style="font-size:13px;margin:6px 0">${esc(it.player.bio)}</div>
         ${o?`<div><b style="color:${o.color}">${esc(o.name)}</b> · ${it.price}M</div>`:'<div class="muted">Sin dueño</div>'}
       </div></div></div>`;
@@ -646,7 +686,7 @@ function renderFinished(){
         return `<button class="vopt ${mine?'mine':''} ${t.winner===p.id&&(!voting||voters.length)?'win':''}" ${voting?`onclick="act({type:'vote',pos:'${pos.key}',target:'${p.id}'})"`:'disabled style="opacity:1;cursor:default"'}>
           <div class="ph" data-q="${esc(x.q)}">${initials(x.name)}</div>
           <div><div class="nm">${esc(x.name)}</div>
-            <div class="sub"><span class="${tr.cls}">${tr.label}</span> · ${x.ovr}</div>
+            <div class="sub"><span class="${tr.cls}">${tr.label}</span>${x.ovr!=null?' · '+x.ovr:''}</div>${x.match?`<div class="match">🎯 ${esc(x.match)}</div>`:''}
             <div class="sub" style="color:${p.color}">${esc(p.name)} · ${x.price}M</div></div>
           <div class="votes">${voters.map(v=>`<i title="${esc(v.name)}" style="background:${v.color}"></i>`).join('')}</div>
         </button>`;
@@ -660,12 +700,13 @@ function renderPitchesF(){ const el=$('fpitches'); el.innerHTML=S.players.map(p=
 function renderAwards(){
   const all=S.players.flatMap(p=>Object.values(p.team).map(t=>({...t,owner:p})));
   const by=(f)=>all.slice().sort(f)[0];
-  const ganga=by((a,b)=>(b.ovr/Math.max(b.price,1))-(a.ovr/Math.max(a.price,1)));
+  const val=x=>x.ovr!=null?x.ovr:({goat:99,legend:95,moment:93,hero:88,troll:60}[x.tier]||80);
+  const ganga=by((a,b)=>(val(b)/Math.max(b.price,1))-(val(a)/Math.max(a.price,1)));
   const trolls=all.filter(x=>x.tier==='troll'); const timo=trolls.length?trolls.sort((a,b)=>b.price-a.price)[0]:null;
   const caro=by((a,b)=>b.price-a.price);
   const legends=S.players.map(p=>({p,n:Object.values(p.team).filter(t=>t.tier==='legend').length})).sort((a,b)=>b.n-a.n)[0];
   const card=(t,x,extra)=>`<div class="pitem" style="flex-direction:column;align-items:flex-start"><span class="muted">${t}</span>${x?`<b>${esc(x.name)}</b><span style="color:${x.owner.color}">${esc(x.owner.name)} · ${x.price}M ${extra||''}</span>`:'<b>—</b>'}</div>`;
-  $('awards').innerHTML = card('💎 Ganga del día',ganga,`(media ${ganga.ovr})`) + card('🤡 Mayor timo',timo,'por un troll') + card('💸 Fichaje más caro',caro)
+  $('awards').innerHTML = card('💎 Ganga del día',ganga,ganga.ovr!=null?`(media ${ganga.ovr})`:'') + card('🤡 Mayor timo',timo,'por un troll') + card('💸 Fichaje más caro',caro)
     + `<div class="pitem" style="flex-direction:column;align-items:flex-start"><span class="muted">👑 Coleccionista de leyendas</span><b style="color:${legends.p.color}">${esc(legends.p.name)}</b><span>${legends.n} leyendas</span></div>`;
 }
 
