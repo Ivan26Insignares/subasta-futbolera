@@ -36,7 +36,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const uid = () => Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10);
 
 function revealData(d) {
-  return { name: d.name, tier: d.tier, ovr: d.ovr, nat: d.nat, bio: d.bio, q: d.q, pos: d.pos, match: d.match || '' };
+  return { name: d.name, tier: d.tier, ovr: d.ovr, nat: d.nat, bio: d.bio, q: d.q, pos: d.pos, match: d.match || '', team: d.team || '' };
 }
 
 // ---------- salas ----------
@@ -79,7 +79,7 @@ function publicState(r, pid) {
       id: l.id, status: l.status, owner: l.owner, price: l.price, base: l.base,
       info: (l.status === 'sold' || l.status === 'unsold' || l.status === 'discarded') ? revealData(l.data) : null,
     })) : [],
-    cur: r.cur ? { id: r.cur.id, pos: r.cur.data.pos, nat: r.cur.data.nat, attr: r.cur.data.attr, base: r.cur.base,
+    cur: r.cur ? { id: r.cur.id, pos: r.cur.data.pos, nat: r.cur.data.nat, attr: r.cur.data.attr, team: r.cur.data.team || '', base: r.cur.base,
       peek: r.peeks[pid] === r.cur.id ? revealData(r.cur.data) : null, num: r.lots[curPos(r)].indexOf(r.cur) + 1 } : null,
     highBid: r.highBid, highBidder: r.highBidder, deadline: r.deadline, passes: [...r.passes],
     paused: r.paused ? { at: r.paused.at, left: r.paused.left } : null,
@@ -139,10 +139,20 @@ function startGame(r) {
   r.posIdx = 0; r.results = null; r.reveal = null; r.log = [];
   for (const p of r.players) { p.budget = BUDGET; p.team = {}; p.wildcards = (MODES[r.mode] || MODES.classic).wildcards; }
   r.peeks = {};
+  // Rotación: se evita repetir jugadores que hayan salido en las últimas partidas (r.recent)
+  // y nunca sale el mismo jugador en dos posiciones de la misma partida.
+  const recent = new Set(r.recent || []);
+  const used = new Set();
+  const M = MODES[r.mode] || MODES.classic;
   for (const pos of POSITIONS) {
-    // De los jugadores de la posición, sale uno al azar de cada tipo (troll, leyenda, normal, bueno, prime)
-    const M = MODES[r.mode] || MODES.classic;
-    const five = M.tiers.map((t) => pick(M.pool[pos.key].filter((d) => d.tier === t)));
+    // De los jugadores de la posición, sale uno al azar de cada tipo
+    const five = M.tiers.map((t) => {
+      const all = M.pool[pos.key].filter((d) => d.tier === t && !used.has(d.name));
+      const fresh = all.filter((d) => !recent.has(d.name));
+      const d = pick(fresh.length ? fresh : all);
+      used.add(d.name);
+      return d;
+    });
     // Precios de salida: en cada posición están siempre los 5 valores, repartidos al azar
     // (así siempre hay uno de 20M para quien vaya justo de dinero)
     const prices = shuffle(PRICES);
@@ -150,6 +160,11 @@ function startGame(r) {
       { id: uid(), data: { ...d, pos: pos.key }, base: prices[i], status: 'pending', owner: null, price: 0 }
     ));
   }
+  // Recordamos los que han salido. Si ya han salido casi todos, se olvidan los más antiguos.
+  const poolSize = POSITIONS.reduce((n, pos) => n + M.pool[pos.key].length, 0);
+  r.recent = (r.recent || []).concat([...used]);
+  const keep = Math.floor(poolSize * 0.7);
+  if (r.recent.length > keep) r.recent = r.recent.slice(r.recent.length - keep);
   r.phase = 'auction';
   log(r, '🔨 ¡Empieza la subasta! 1000M para cada mánager.');
   nextLot(r);
@@ -435,8 +450,9 @@ function handleAction(r, pid, b) {
   return err;
 }
 
-function createRoom(code, hostName) {
+function createRoom(code, hostName, opts = {}) {
   const r = newRoom(code);
+  r.recent = Array.isArray(opts.recent) ? opts.recent.slice(-2000) : [];
   const p = addPlayer(r, hostName);
   return { room: r, pid: p.id };
 }

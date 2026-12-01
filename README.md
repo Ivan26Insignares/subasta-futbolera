@@ -15,4 +15,4 @@ El navegador de quien crea la sala hace de servidor (los mensajes viajan por un 
 - `index.html`: la web del juego.
 - `engine.js`: reglas de la subasta y de la votación final.
 - `players.js`: 660 jugadores reales (60 por posición) del modo Clásico.
-- `moments.js`: 165 jugadores del modo Momentos históricos (leyenda, héroe, el mejor de la historia, troll y prime exacto en un partido concreto).
+- `moments.js` + `momentos/`: 1.166 jugadores del modo Momentos históricos (leyenda, héroe, el mejor de la historia, troll y prime exacto en un partido concreto), con su equipo ídolo. Van rotando entre partidas.
