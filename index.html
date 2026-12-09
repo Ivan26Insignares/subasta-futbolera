@@ -37,7 +37,7 @@ input:focus{border-color:var(--gold)}
 .rules{max-width:760px;margin:20px auto;font-size:14px;line-height:1.6}
 .tiers{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
 .tag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid currentColor}
-.t-goat{color:#ffe28a}.t-hero{color:#ff7ad9}.t-moment{color:#7dffcf}
+.t-goat{color:#ffe28a}.t-best{color:#8fd3ff}.t-hero{color:#ff7ad9}.t-moment{color:#7dffcf}
 .t-troll{color:var(--troll)}.t-legend{color:var(--legend)}.t-normal{color:var(--normal)}.t-good{color:var(--good)}.t-prime{color:var(--prime)}
 
 /* LOBBY */
@@ -106,13 +106,14 @@ input:focus{border-color:var(--gold)}
 .tier-troll .face.back{border-color:var(--troll);box-shadow:0 0 40px var(--troll)}
 .tier-legend .face.back{border-color:var(--legend);box-shadow:0 0 50px var(--legend)}
 .tier-good .face.back{border-color:var(--good);box-shadow:0 0 30px var(--good)}
+.tier-best .face.back{border-color:#8fd3ff;box-shadow:0 0 50px #8fd3ff}
 .tier-goat .face.back{border-color:var(--goat);box-shadow:0 0 50px var(--goat)}
 .tier-hero .face.back{border-color:var(--hero);box-shadow:0 0 40px var(--hero)}
 .tier-moment .face.back{border-color:var(--moment);box-shadow:0 0 40px var(--moment)}
 .tier-prime .face.back{border-color:var(--prime);box-shadow:0 0 40px var(--prime)}
 
 /* MODOS Y COMODÍN */
-.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0;text-align:left}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:14px 0;text-align:left}
 .mode{border:2px solid var(--line);border-radius:12px;padding:12px;background:var(--panel2);cursor:pointer;font-weight:400}
 .mode b{display:block;font-family:'Bebas Neue';font-size:24px;letter-spacing:1px}
 .mode span{font-size:12px;color:var(--muted)}
@@ -166,7 +167,7 @@ td,th{padding:6px;text-align:center;border-bottom:1px solid var(--line)}
   <div class="hero">
     <h1>Subasta Futbolera</h1>
     <p class="muted">Puja a ciegas por jugadores reales. ¿Leyenda o troll? Solo lo sabrás cuando sea tuyo.</p>
-    <p class="muted" style="font-size:12px">Versión 8 · conexión por servidor</p>
+    <p class="muted" style="font-size:12px">Versión 9 · conexión por servidor</p>
   </div>
   <div class="card" style="max-width:760px;margin:0 auto 16px">
     <label class="muted">Tu nombre de mánager</label>
@@ -191,6 +192,7 @@ td,th{padding:6px;text-align:center;border-bottom:1px solid var(--line)}
     • En cada posición hay uno de cada tipo:
     <div class="tiers"><span class="tag t-troll">🤡 TROLL</span><span class="tag t-legend">👑 LEYENDA</span><span class="tag t-normal">😐 NORMALITO</span><span class="tag t-good">💪 BUENO</span><span class="tag t-prime">🏆 EN SU PRIME</span></div>
     • Al comprar, se revela quién es. Si te quedas sin jugador en una posición, te comes el que sobre.<br>
+    • Modo <b>⚡ Actualidad</b>: igual que Momentos históricos pero solo con jugadores en activo, y en vez del mejor de la historia sale el mejor del mundo ahora mismo.<br>
     • Modo <b>🎯 Momentos históricos</b>: en cada posición salen una leyenda, un héroe, el mejor de la historia, un troll y un prime exacto (el jugador en un partido concreto). Más de 1.100 jugadores que van rotando entre partidas. Pistas: nacionalidad, característica y equipo del que es ídolo. Sin valoraciones y con <b>1 comodín</b> por mánager para ver en secreto quién es una silueta.<br>
     • Al final, cara a cara posición por posición: <b>vosotros votáis</b> qué jugador es mejor. Gana quien se lleve más posiciones.
   </div>
@@ -281,26 +283,27 @@ td,th{padding:6px;text-align:center;border-bottom:1px solid var(--line)}
 })();
 </script>
 
-<script src="players.js?v=8"></script>
-<script src="momentos/por.js?v=8"></script>
-<script src="momentos/ld.js?v=8"></script>
-<script src="momentos/dfd.js?v=8"></script>
-<script src="momentos/dfi.js?v=8"></script>
-<script src="momentos/li.js?v=8"></script>
-<script src="momentos/mcd.js?v=8"></script>
-<script src="momentos/mc.js?v=8"></script>
-<script src="momentos/mco.js?v=8"></script>
-<script src="momentos/ei.js?v=8"></script>
-<script src="momentos/ed.js?v=8"></script>
-<script src="momentos/dc.js?v=8"></script>
-<script src="momentos/extra.js?v=8"></script>
-<script src="momentos/extra2.js?v=8"></script>
-<script src="moments.js?v=8"></script>
-<script src="engine.js?v=8"></script>
+<script src="players.js?v=9"></script>
+<script src="momentos/por.js?v=9"></script>
+<script src="momentos/ld.js?v=9"></script>
+<script src="momentos/dfd.js?v=9"></script>
+<script src="momentos/dfi.js?v=9"></script>
+<script src="momentos/li.js?v=9"></script>
+<script src="momentos/mcd.js?v=9"></script>
+<script src="momentos/mc.js?v=9"></script>
+<script src="momentos/mco.js?v=9"></script>
+<script src="momentos/ei.js?v=9"></script>
+<script src="momentos/ed.js?v=9"></script>
+<script src="momentos/dc.js?v=9"></script>
+<script src="momentos/extra.js?v=9"></script>
+<script src="momentos/extra2.js?v=9"></script>
+<script src="moments.js?v=9"></script>
+<script src="actuales.js?v=9"></script>
+<script src="engine.js?v=9"></script>
 <script>
 const TIER = {
   troll:{label:'🤡 TROLL',cls:'t-troll'}, legend:{label:'👑 LEYENDA',cls:'t-legend'},
-  goat:{label:'🐐 EL MEJOR DE LA HISTORIA',cls:'t-goat'}, hero:{label:'🦸 HÉROE',cls:'t-hero'}, moment:{label:'🎯 PRIME EXACTO',cls:'t-moment'},
+  goat:{label:'🐐 EL MEJOR DE LA HISTORIA',cls:'t-goat'}, best:{label:'🌍 MEJOR DEL MUNDO',cls:'t-best'}, hero:{label:'🦸 HÉROE',cls:'t-hero'}, moment:{label:'🎯 PRIME EXACTO',cls:'t-moment'},
   normal:{label:'😐 NORMALITO',cls:'t-normal'}, good:{label:'💪 BUENO',cls:'t-good'}, prime:{label:'🏆 EN SU PRIME',cls:'t-prime'}
 };
 const SLOTS = {POR:[50,90],LD:[86,70],DFD:[62,75],DFI:[38,75],LI:[14,70],MCD:[50,58],MC:[28,44],MCO:[72,42],EI:[16,20],ED:[84,20],DC:[50,13]};
@@ -535,6 +538,7 @@ function renderLobby(){
   $('lmodes').innerHTML = (host?'<b>Elige el modo de juego:</b>':'<b>Modo de juego</b> <span class="muted">(lo elige el anfitrión)</span>')
     + '<div class="modes">'
     + modeBtn('classic','⚽ Clásico','Troll, leyenda, normalito, bueno y normalito en su prime. Con valoraciones.')
+    + modeBtn('current','⚡ Actualidad','Solo jugadores en activo: el mejor del mundo, leyenda en activo, héroe, prime exacto y troll. Sin valoraciones y con 1 comodín.')
     + modeBtn('moments','🎯 Momentos históricos','Leyenda, héroe, el mejor de la historia, troll y prime exacto (un partido concreto). Sin valoraciones y con 1 comodín.')
     + '</div>';
   $('lplayers').innerHTML = S.players.map(p=>`<div class="pitem"><span class="dot" style="background:${p.color}"></span>
@@ -559,7 +563,7 @@ function renderPause(){
 
 function renderWildcard(){
   const m=me(), cur=S.cur;
-  if(S.mode!=='moments'){ $('wildzone').innerHTML=''; return; }
+  if(S.mode==='classic'){ $('wildzone').innerHTML=''; return; }
   if(cur && cur.peek){
     const t=TIER[cur.peek.tier];
     $('wildzone').innerHTML=`<div class="peek">🃏 <b>Tu comodín:</b> es <b>${esc(cur.peek.name)}</b> · <span class="${t.cls}">${t.label}</span>${cur.peek.match?`<div class="match">🎯 ${esc(cur.peek.match)}</div>`:''}<div class="muted" style="font-size:12px">Solo lo ves tú.</div></div>`;

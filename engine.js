@@ -4,13 +4,15 @@ const DATA = (typeof module !== 'undefined' && module.exports) ? require('./play
 const { POSITIONS, PLAYERS, PRICE_RANGES } = DATA;
 const MDATA = (typeof module !== 'undefined' && module.exports) ? require('./moments.js') : root.SF_MOMENTS;
 const { MOMENTS } = MDATA;
+const { ACTUALES } = (typeof module !== 'undefined' && module.exports) ? require('./actuales.js') : root.SF_ACTUALES;
 // Modos de juego: clásico (con valoraciones) y momentos históricos (sin valoraciones y con comodín)
 const MODES = {
   classic: { pool: PLAYERS, tiers: ['troll', 'legend', 'normal', 'good', 'prime'], wildcards: 0 },
   moments: { pool: MOMENTS, tiers: ['goat', 'legend', 'hero', 'moment', 'troll'], wildcards: 1 },
+  current: { pool: ACTUALES, tiers: ['best', 'legend', 'hero', 'moment', 'troll'], wildcards: 1 },
 };
 // Para que los bots voten en el modo sin valoraciones
-const TIER_RANK = { goat: 5, legend: 4, moment: 4, hero: 3, troll: 1 };
+const TIER_RANK = { best: 5, goat: 5, legend: 4, moment: 4, hero: 3, troll: 1 };
 // Temporizadores: en el navegador se usan unos que no se duermen con la pestaña en segundo plano
 const setT = (root.SF_setTimeout && root.SF_setTimeout.bind(root)) || setTimeout;
 const clearT = (x) => ((root.SF_clearTimeout || clearTimeout)(x));
@@ -149,7 +151,7 @@ function startGame(r) {
     const five = M.tiers.map((t) => {
       const all = M.pool[pos.key].filter((d) => d.tier === t && !used.has(d.name));
       const fresh = all.filter((d) => !recent.has(d.name));
-      const d = pick(fresh.length ? fresh : all);
+      const d = pick(fresh.length ? fresh : all) || pick(M.pool[pos.key].filter((x) => !used.has(x.name)));
       used.add(d.name);
       return d;
     });
@@ -425,7 +427,7 @@ function handleAction(r, pid, b) {
     case 'wildcard':
       if (r.phase !== 'auction' || !r.cur) err = 'Solo se puede usar con un jugador en subasta';
       else if (r.paused) err = 'El juego está en pausa';
-      else if (r.mode !== 'moments') err = 'En este modo no hay comodín';
+      else if (!(MODES[r.mode] || MODES.classic).wildcards) err = 'En este modo no hay comodín';
       else if (!p.wildcards) err = 'Ya has usado tu comodín';
       else if (r.peeks[p.id] === r.cur.id) err = 'Ya lo estás viendo';
       else { p.wildcards--; r.peeks[p.id] = r.cur.id; log(r, `🃏 ${p.name} ha usado su comodín y ya sabe quién es este jugador.`); broadcast(r); }
