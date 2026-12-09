@@ -12,6 +12,7 @@ const MODES = {
   current: { pool: ACTUALES, tiers: ['best', 'legend', 'hero', 'moment', 'troll'], wildcards: 1 },
 };
 // Para que los bots voten en el modo sin valoraciones
+const LA_COBRA = { name: 'La Cobra', tier: 'troll', nat: 'Argentina', attr: 'FÍSICO', team: 'Barcelona', bio: 'Youtuber argentino y culé hasta la médula. Vino a la subasta a robar el show.', match: '', q: 'img:img/la-cobra.webp' };
 const TIER_RANK = { best: 5, goat: 5, legend: 4, moment: 4, hero: 3, troll: 1 };
 // Temporizadores: en el navegador se usan unos que no se duermen con la pestaña en segundo plano
 const setT = (root.SF_setTimeout && root.SF_setTimeout.bind(root)) || setTimeout;
@@ -151,6 +152,10 @@ function startGame(r) {
     const five = M.tiers.map((t) => {
       const all = M.pool[pos.key].filter((d) => d.tier === t && !used.has(d.name));
       const fresh = all.filter((d) => !recent.has(d.name));
+      if (t === 'troll' && (pos.key === 'LD' || pos.key === 'LI') && !used.has(LA_COBRA.name) && Math.random() < 1 / (all.length + 2)) {
+        used.add(LA_COBRA.name);
+        return { ...LA_COBRA, ovr: r.mode === 'classic' ? 45 : undefined };
+      }
       const d = pick(fresh.length ? fresh : all) || pick(M.pool[pos.key].filter((x) => !used.has(x.name)));
       used.add(d.name);
       return d;
