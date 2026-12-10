@@ -167,7 +167,7 @@ td,th{padding:6px;text-align:center;border-bottom:1px solid var(--line)}
   <div class="hero">
     <h1>Subasta Futbolera</h1>
     <p class="muted">Puja a ciegas por jugadores reales. ¿Leyenda o troll? Solo lo sabrás cuando sea tuyo.</p>
-    <p class="muted" style="font-size:12px">Versión 10 · conexión por servidor</p>
+    <p class="muted" style="font-size:12px">Versión 11 · conexión por servidor</p>
   </div>
   <div class="card" style="max-width:760px;margin:0 auto 16px">
     <label class="muted">Tu nombre de mánager</label>
@@ -283,23 +283,23 @@ td,th{padding:6px;text-align:center;border-bottom:1px solid var(--line)}
 })();
 </script>
 
-<script src="players.js?v=10"></script>
-<script src="momentos/por.js?v=10"></script>
-<script src="momentos/ld.js?v=10"></script>
-<script src="momentos/dfd.js?v=10"></script>
-<script src="momentos/dfi.js?v=10"></script>
-<script src="momentos/li.js?v=10"></script>
-<script src="momentos/mcd.js?v=10"></script>
-<script src="momentos/mc.js?v=10"></script>
-<script src="momentos/mco.js?v=10"></script>
-<script src="momentos/ei.js?v=10"></script>
-<script src="momentos/ed.js?v=10"></script>
-<script src="momentos/dc.js?v=10"></script>
-<script src="momentos/extra.js?v=10"></script>
-<script src="momentos/extra2.js?v=10"></script>
-<script src="moments.js?v=10"></script>
-<script src="actuales.js?v=10"></script>
-<script src="engine.js?v=10"></script>
+<script src="players.js?v=11"></script>
+<script src="momentos/por.js?v=11"></script>
+<script src="momentos/ld.js?v=11"></script>
+<script src="momentos/dfd.js?v=11"></script>
+<script src="momentos/dfi.js?v=11"></script>
+<script src="momentos/li.js?v=11"></script>
+<script src="momentos/mcd.js?v=11"></script>
+<script src="momentos/mc.js?v=11"></script>
+<script src="momentos/mco.js?v=11"></script>
+<script src="momentos/ei.js?v=11"></script>
+<script src="momentos/ed.js?v=11"></script>
+<script src="momentos/dc.js?v=11"></script>
+<script src="momentos/extra.js?v=11"></script>
+<script src="momentos/extra2.js?v=11"></script>
+<script src="moments.js?v=11"></script>
+<script src="actuales.js?v=11"></script>
+<script src="engine.js?v=11"></script>
 <script>
 const TIER = {
   troll:{label:'🤡 TROLL',cls:'t-troll'}, legend:{label:'👑 LEYENDA',cls:'t-legend'},
@@ -331,44 +331,50 @@ function hydratePhotos(root){
   });
 }
 
-// ---------- red P2P (PeerJS): el navegador del anfitrión hace de servidor ----------
-// ---------- red: mensajes a través de un servidor MQTT público (funciona en cualquier red, como una web normal) ----------
 const BROKERS = [
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt',
-  'wss://test.mosquitto.org:8081/mqtt',
 ];
 const TOPIC = code => 'subasta-futbolera/v2/' + code;
-const CID = Math.random().toString(36).slice(2, 12);   // id de esta pestaña
-let HOST=null, reqs={}, reqId=0, JOIN=null, NET=null;  // NET = {client, url}
-let guests={};      // (anfitrión) cid -> {pid, cleanup, last}
-let lastHostMsg=0;  // (invitado) última vez que supimos del anfitrión
+const CID = Math.random().toString(36).slice(2, 12);
+let HOST=null, reqs={}, reqId=0, JOIN=null, NET=null, NETS=[];
+let guests={};
+let lastHostMsg=0, hostOkAt=0, switching=false;
 
 function myName(){ const n=$('name').value.trim(); if(!n){toast('Pon tu nombre de mánager');return null} localStorage.setItem('sf_name',n); return n }
 function onState(s){ S=s; offset=S.serverNow-Date.now(); render(); if(HOST&&HOST.room.recent){ try{ localStorage.setItem('sf_recent',JSON.stringify(HOST.room.recent.slice(-2000))) }catch(e){} } }
 
-// Conecta al primer servidor MQTT que responda
-function connectBroker(i=0){
-  return new Promise((res,rej)=>{
-    if(i>=BROKERS.length) return rej(new Error('No se pudo conectar al servidor de salas. ¿Tienes internet?'));
+function connectOne(i){
+  return new Promise(res=>{
     const url=BROKERS[i];
-    const client=mqtt.connect(url,{clientId:'sf_'+CID+'_'+i, clean:true, connectTimeout:7000, reconnectPeriod:2000, keepalive:30});
+    let client;
+    try{
+      client=mqtt.connect(url,{clientId:'sf_'+CID+'_'+i+'_'+Math.random().toString(36).slice(2,6), clean:true, connectTimeout:7000, reconnectPeriod:1500, keepalive:20, resubscribe:true});
+    }catch(e){ return res(null); }
     let done=false;
-    const fail=()=>{ if(done) return; done=true; try{ client.end(true) }catch(e){} connectBroker(i+1).then(res,rej); };
-    client.once('connect',()=>{ if(done) return; done=true; res({client,url}); });
-    client.once('error',fail);
-    setTimeout(fail,8000);
+    const fin=(ok)=>{ if(done) return; done=true; if(!ok){ try{ client.end(true) }catch(e){} return res(null); } res({client,url}); };
+    client.once('connect',()=>fin(true));
+    client.on('error',()=>{ if(!done) fin(false); });
+    setTimeout(()=>fin(false),8000);
   });
 }
-function send(topic,obj){ if(NET) NET.client.publish(topic, JSON.stringify(obj), {qos:1}); }
+async function connectBroker(i=0){
+  for(let k=i;k<BROKERS.length;k++){ const n=await connectOne(k); if(n) return n; }
+  throw new Error('No se pudo conectar al servidor de salas. ¿Tienes internet?');
+}
+async function connectAll(){
+  const all=await Promise.all(BROKERS.map((_,i)=>connectOne(i)));
+  return all.filter(Boolean);
+}
+function send(topic,obj,net){ const n=net||NET; if(n) n.client.publish(topic, JSON.stringify(obj), {qos:1}); }
 function parse(p){ try{ return JSON.parse(p.toString()) }catch(e){ return null } }
 
-// ---- Anfitrión ----
 async function createRoom(){
   const n=myName(); if(!n) return;
   toast('Creando sala…', true);
-  try{ NET=await connectBroker(); }catch(e){ return toast(e.message); }
-  // Elegimos un código que no esté usando otra sala
+  NETS=await connectAll();
+  if(!NETS.length) return toast('No se pudo conectar al servidor de salas. ¿Tienes internet?');
+  NET=NETS[0];
   let code=null;
   for(let i=0;i<5 && !code;i++){
     const c=String(10000+Math.floor(Math.random()*90000));
@@ -376,85 +382,86 @@ async function createRoom(){
   }
   if(!code){ resetNet(); return toast('No se pudo crear la sala, inténtalo otra vez'); }
   let recent=[]; try{ recent=JSON.parse(localStorage.getItem('sf_recent')||'[]') }catch(e){}
-    const r=SF_ENGINE.createRoom(code,n,{recent});
-  HOST={room:r.room}; ROOM=code; PID=r.pid; guests={};
+  const r=SF_ENGINE.createRoom(code,n,{recent});
+  HOST={room:r.room}; ROOM=code; PID=r.pid; guests={}; hostOkAt=Date.now();
   const T=TOPIC(code);
-  NET.client.subscribe([T+'/up', T+'/probe'], {qos:1});
-  NET.client.on('message', hostMessage);
-  NET.client.on('connect', ()=>{ NET.client.subscribe([T+'/up', T+'/probe'], {qos:1}); updateHostStatus(); });
-  NET.client.on('offline', updateHostStatus); NET.client.on('close', updateHostStatus);
+  for(const net of NETS){
+    net.client.subscribe([T+'/up', T+'/probe'], {qos:1});
+    net.client.on('message', (topic,p)=>hostMessage(topic,p,net));
+    net.client.on('connect', ()=>{ net.client.subscribe([T+'/up', T+'/probe'], {qos:1}); updateHostStatus(); });
+    net.client.on('offline', updateHostStatus); net.client.on('close', updateHostStatus);
+  }
   SF_ENGINE.connectClient(HOST.room, PID, onState);
   updateHostStatus();
 }
 function roomExists(code){
-  return new Promise(res=>{
-    const T=TOPIC(code), c=NET.client, nonce=Math.random().toString(36).slice(2);
+  return Promise.all(NETS.map(net=>new Promise(res=>{
+    const T=TOPIC(code), c=net.client, nonce=Math.random().toString(36).slice(2);
     const h=(topic,p)=>{ const m=parse(p); if(topic===T+'/probe-ack' && m && m.nonce===nonce){ c.removeListener('message',h); res(true); } };
     c.on('message',h);
-    c.subscribe(T+'/probe-ack',{qos:1},()=>{ send(T+'/probe',{nonce}); });
+    c.subscribe(T+'/probe-ack',{qos:1},()=>{ send(T+'/probe',{nonce},net); });
     setTimeout(()=>{ c.removeListener('message',h); c.unsubscribe(T+'/probe-ack'); res(false); },1500);
-  });
+  }))).then(r=>r.some(Boolean));
 }
-function hostMessage(topic,p){
+function hostMessage(topic,p,net){
   if(!HOST) return;
   const T=TOPIC(ROOM), m=parse(p); if(!m) return;
-  if(topic===T+'/probe'){ send(T+'/probe-ack',{nonce:m.nonce}); return; }
+  if(topic===T+'/probe'){ send(T+'/probe-ack',{nonce:m.nonce},net); return; }
   if(topic!==T+'/up' || !m.cid) return;
   const to=T+'/to/'+m.cid;
-  const g=guests[m.cid];
+  let g=guests[m.cid];
   if(g){
-    g.last=Date.now();
-    // Si lo habíamos dado por desconectado, vuelve a estar en línea sin perder nada
-    if(!g.cleanup && m.t!=='bye') g.cleanup=SF_ENGINE.connectClient(HOST.room,g.pid,s=>send(to,{t:'state',s}));
+    g.last=Date.now(); g.net=net;
+    if(!g.cleanup && m.t!=='bye') g.cleanup=SF_ENGINE.connectClient(HOST.room,g.pid,s=>send(to,{t:'state',s},g.net));
   }
   if(m.t==='join'){
     const j=SF_ENGINE.joinRoom(HOST.room, String(m.name||'Jugador').slice(0,16), m.pid);
-    if(j.error) return send(to,{t:'reply',id:m.id,error:j.error});
+    if(j.error) return send(to,{t:'reply',id:m.id,error:j.error},net);
     if(g && g.cleanup) g.cleanup();
-    send(to,{t:'reply',id:m.id,pid:j.pid});
-    guests[m.cid]={pid:j.pid,last:Date.now(),cleanup:SF_ENGINE.connectClient(HOST.room,j.pid,s=>send(to,{t:'state',s}))};
+    send(to,{t:'reply',id:m.id,pid:j.pid},net);
+    g={pid:j.pid,last:Date.now(),net};
+    g.cleanup=SF_ENGINE.connectClient(HOST.room,j.pid,s=>send(to,{t:'state',s},g.net));
+    guests[m.cid]=g;
   } else if(m.t==='action'){
     const err = g ? SF_ENGINE.handleAction(HOST.room, g.pid, m.data||{}) : 'No estás en la sala';
-    send(to,{t:'reply',id:m.id,error:err});
+    send(to,{t:'reply',id:m.id,error:err},net);
   } else if(m.t==='ping'){
-    send(to,{t:'pong', known:!!g});
+    send(to,{t:'pong', known:!!g},net);
   } else if(m.t==='bye'){
     if(g && g.cleanup) g.cleanup(); delete guests[m.cid];
   }
 }
 function updateHostStatus(){
+  if(HOST && NETS.some(n=>n.client.connected)) hostOkAt=Date.now();
   const el=$('hoststatus'); if(!el) return;
-  const ok = HOST && NET && NET.client.connected;
+  const ok = HOST && Date.now()-hostOkAt<6000;
   el.innerHTML = ok ? '🟢 Sala visible: tus amigos ya pueden entrar' : '🟠 Reconectando la sala…';
 }
 
-// ---- Invitado ----
 async function joinRoom(){
   const n=myName(); if(!n) return;
   const c=$('joincode').value.trim(); if(!/^\d{5}$/.test(c)) return toast('El código tiene 5 dígitos');
   startJoin(c,n,null);
 }
-async function startJoin(code,name,pid,rejoin){
+async function startJoin(code,name,pid,rejoin,startAt=0){
   resetNet();
   const J={code,name,pid};
   JOIN=J;
-  toast('Buscando la sala '+code+'…', true);
-  // Probamos los servidores en orden hasta dar con el de la sala.
-  // Si mientras tanto empieza otro intento de entrar (JOIN cambia), este se abandona sin tocar nada.
-  for(let i=0;i<BROKERS.length;i++){
-    let net;
-    try{ net=await connectBroker(i); }catch(e){ break; }
-    if(JOIN!==J){ try{ net.client.end(true) }catch(x){} return; }
+  if(!rejoin) toast('Buscando la sala '+code+'…', true);
+  for(let k=0;k<BROKERS.length;k++){
+    const i=(startAt+k)%BROKERS.length;
+    const net=await connectOne(i);
+    if(JOIN!==J){ if(net) try{ net.client.end(true) }catch(x){} return; }
+    if(!net) continue;
     NET=net;
-    i=BROKERS.indexOf(net.url);
     const T=TOPIC(code);
     net.client.subscribe(T+'/to/'+CID,{qos:1});
     net.client.on('message',(topic,p)=>{ if(NET===net) guestMessage(topic,p); });
     net.client.on('connect',()=>net.client.subscribe(T+'/to/'+CID,{qos:1}));
     try{
-      const r=await request({t:'join',name,pid},5000);
+      const r=await request({t:'join',name,pid},6000);
       if(JOIN!==J) return;
-      ROOM=code; PID=r.pid; J.pid=r.pid; lastHostMsg=Date.now();
+      ROOM=code; PID=r.pid; J.pid=r.pid; J.broker=i; lastHostMsg=Date.now();
       sessionStorage.setItem('sf_sess',JSON.stringify({room:code,pid:r.pid,name}));
       return;
     }catch(e){
@@ -489,20 +496,29 @@ async function act(data){
 }
 function resetNet(){
   if(NET && JOIN && ROOM) try{ send(TOPIC(ROOM)+'/up',{t:'bye',cid:CID}); }catch(e){}
-  const n=NET; JOIN=null; ROOM=null; HOST=null; NET=null; guests={};
-  if(n) setTimeout(()=>{ try{ n.client.end(true) }catch(e){} },300);
+  const old=NETS.length?NETS:(NET?[NET]:[]);
+  JOIN=null; ROOM=null; HOST=null; NET=null; NETS=[]; guests={};
+  setTimeout(()=>{ for(const n of old) try{ n.client.end(true) }catch(e){} },300);
 }
 
-// ---- Latido (en un Worker para que no se duerma en segundo plano) ----
+async function switchBroker(){
+  if(switching || !JOIN || !ROOM) return;
+  switching=true;
+  const j={code:ROOM,name:JOIN.name,pid:PID,next:((JOIN.broker||0)+1)%BROKERS.length};
+  toast('Cambiando de servidor para reconectar…', true);
+  try{ await startJoin(j.code,j.name,j.pid,true,j.next); } finally { switching=false; lastHostMsg=Date.now(); }
+}
+
 function heartbeat(){
   if(HOST){
     const now=Date.now();
-    // Sin noticias en 30 s: se marca como desconectado (pero se recuerda quién es)
     for(const g of Object.values(guests)) if(g.cleanup && now-g.last>30000){ g.cleanup(); g.cleanup=null; }
     updateHostStatus();
-  } else if(ROOM && NET && JOIN){
+  } else if(ROOM && NET && JOIN && !switching){
     send(TOPIC(ROOM)+'/up',{t:'ping',cid:CID});
-    if(Date.now()-lastHostMsg>20000) toast('Sin noticias del anfitrión… esperando', true);
+    const quiet=Date.now()-lastHostMsg;
+    if(quiet>24000) switchBroker();
+    else if(quiet>12000) toast('Reconectando con el anfitrión…', true);
   }
 }
 
